@@ -347,8 +347,10 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
             <th>ค่างวดต่อเดือน (บาท)</th>
             <th>หนี้ค้างเดือนก่อน (บาท)</th>
             <th>พ้นกำหนด</th>
-            <th>ครบใน 3 เดือน</th>
-            <th>เกิน 3 เดือน</th>
+            <th>ภายใน 1 เดือน</th>
+            <th>ภายใน 3 เดือน</th>
+            <th>ภายใน 6 เดือน</th>
+            <th>ยังไม่กำหนด</th>
           </tr>
         </thead>
         <tbody id="summaryBody"></tbody>
@@ -821,46 +823,43 @@ function renderActionSummaryTable() {
   body.appendChild(trTotal);
 }
 
+const SUM_ALERTS = [
+  ['พ้นกำหนดการต่อสัญญา','var(--danger)','#FFD54F'],
+  ['จะครบสัญญาภายใน 1 เดือน','var(--danger)','#FFD54F'],
+  ['จะครบสัญญาภายใน 3 เดือน','var(--warning)','#FFD54F'],
+  ['จะครบสัญญาภายใน 6 เดือน','var(--warning)','#FFD54F'],
+  ['ยังไม่กำหนดครบสัญญา','var(--success)','#A5D6A7'],
+];
 function renderSummaryTable() {
   const body = document.getElementById('summaryBody');
   body.innerHTML = '';
+  const N = SUM_ALERTS.length;
+  const mk = () => ({cnt:0, rent:0, debt:0, al:new Array(N).fill(0)});
+  const add = (t, o) => { t.cnt+=o.cnt; t.rent+=o.rent; t.debt+=o.debt; o.al.forEach((v,i)=>t.al[i]+=v); };
   const structure = {};
   filteredData.forEach(r => {
     const fay = r['ฝ่าย']||'ไม่ระบุ', kong = r['กอง']||'ไม่ระบุ', sakha = r['สาขา']||'ไม่ระบุ';
-    if (!structure[fay]) structure[fay] = {};
-    if (!structure[fay][kong]) structure[fay][kong] = {};
-    if (!structure[fay][kong][sakha]) structure[fay][kong][sakha] = [];
+    ((structure[fay] ||= {})[kong] ||= {})[sakha] ||= [];
     structure[fay][kong][sakha].push(r);
   });
 
-  let gT=0,gR=0,gD=0,gE=0,gW=0,gO=0;
+  const grand = mk();
   const rows = [];
-
   Object.entries(structure).forEach(([fay, kongs]) => {
-    let fT=0,fR=0,fD=0,fE=0,fW=0,fO=0;
-    const fayStart = rows.length;
-
+    const f = mk(); const fayStart = rows.length;
     Object.entries(kongs).forEach(([kong, sakhas]) => {
-      let kT=0,kR=0,kD=0,kE=0,kW=0,kO=0;
-      const kongStart = rows.length;
-
+      const k = mk(); const kongStart = rows.length;
       Object.entries(sakhas).forEach(([sakha, recs]) => {
-        const cnt=recs.length;
-        const rent=recs.reduce((s,r)=>s+(r['ค่างวดต่อเดือน']||0),0);
-        const debt=recs.reduce((s,r)=>s+(r['หนี้ค้างเดือนก่อน']||0),0);
-        const exp=recs.filter(r=>r['กำหนดต่อสัญญา']==='พ้นกำหนด').length;
-        const w3=recs.filter(r=>r['กำหนดต่อสัญญา']==='จะครบสัญญาภายใน 3 เดือน').length;
-        const ok=recs.filter(r=>r['กำหนดต่อสัญญา']==='เหลือจะครบสัญญาเกิน 3 เดือน').length;
-        rows.push({type:'sakha', label:`└ ${sakha}`, cnt, rent, debt, exp, w3, ok});
-        kT+=cnt;kR+=rent;kD+=debt;kE+=exp;kW+=w3;kO+=ok;
+        const o = mk();
+        recs.forEach(r => {
+          o.cnt++; o.rent += (r['ค่างวดต่อเดือน']||0); o.debt += (r['หนี้ค้างเดือนก่อน']||0);
+          const i = SUM_ALERTS.findIndex(a => a[0] === r['การแจ้งเตือน']); if (i>=0) o.al[i]++;
+        });
+        rows.push({type:'sakha', label:`└ ${sakha}`, ...o}); add(k, o);
       });
-
-      rows.splice(kongStart, 0, {type:'kong', label:`▸ กอง: ${kong}`, cnt:kT, rent:kR, debt:kD, exp:kE, w3:kW, ok:kO});
-      fT+=kT;fR+=kR;fD+=kD;fE+=kE;fW+=kW;fO+=kO;
+      rows.splice(kongStart, 0, {type:'kong', label:`▸ กอง: ${kong}`, ...k}); add(f, k);
     });
-
-    rows.splice(fayStart, 0, {type:'fay', label:`◆ ${fay}`, cnt:fT, rent:fR, debt:fD, exp:fE, w3:fW, ok:fO});
-    gT+=fT;gR+=fR;gD+=fD;gE+=fE;gW+=fW;gO+=fO;
+    rows.splice(fayStart, 0, {type:'fay', label:`◆ ${fay}`, ...f}); add(grand, f);
   });
 
   rows.forEach(r => {
@@ -872,11 +871,8 @@ function renderSummaryTable() {
       <td class="td-top" style="padding-left:${indent}">${r.label}</td>
       <td class="num">${r.cnt.toLocaleString()}</td>
       <td class="num">${fmt(r.rent)}</td>
-      <td class="num">${fmt(r.debt)}</td>
-      <td class="num">${r.exp>0?`<span style='color:var(--danger);font-weight:700'>${r.exp}</span>`:r.exp}</td>
-      <td class="num">${r.w3>0?`<span style='color:var(--warning);font-weight:700'>${r.w3}</span>`:r.w3}</td>
-      <td class="num">${r.ok}</td>
-    `;
+      <td class="num">${fmt(r.debt)}</td>` + r.al.map((v,i) =>
+      `<td class="num">${v>0 && i<4 ? `<span style='color:${SUM_ALERTS[i][1]};font-weight:700'>${v}</span>` : v}</td>`).join('');
     body.appendChild(tr);
   });
 
@@ -884,13 +880,10 @@ function renderSummaryTable() {
   trTotal.className = 'row-total';
   trTotal.innerHTML = `
     <td style="font-size:1rem">🔢 รวมทั้งหมด</td>
-    <td class="num" style="color:#fff">${gT.toLocaleString()}</td>
-    <td class="num" style="color:#fff">${fmt(gR)}</td>
-    <td class="num" style="color:#fff">${fmt(gD)}</td>
-    <td class="num" style="color:#FFD54F;font-weight:800">${gE}</td>
-    <td class="num" style="color:#FFD54F;font-weight:800">${gW}</td>
-    <td class="num" style="color:#A5D6A7;font-weight:800">${gO}</td>
-  `;
+    <td class="num" style="color:#fff">${grand.cnt.toLocaleString()}</td>
+    <td class="num" style="color:#fff">${fmt(grand.rent)}</td>
+    <td class="num" style="color:#fff">${fmt(grand.debt)}</td>` + grand.al.map((v,i) =>
+    `<td class="num" style="color:${SUM_ALERTS[i][2]};font-weight:800">${v}</td>`).join('');
   body.appendChild(trTotal);
 }
 
