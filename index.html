@@ -385,6 +385,10 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
         <tbody id="detailBody"></tbody>
       </table>
     </div>
+    <div id="detailMore" style="display:none;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 0 4px">
+      <button class="btn btn-primary btn-more" onclick="showMoreDetail()"></button>
+      <button class="btn btn-sm" style="background:#E5E7EB;color:#374151" onclick="showAllDetail()">แสดงทั้งหมด</button>
+    </div>
   </div>
 </div>
 </div>
@@ -887,42 +891,45 @@ function renderSummaryTable() {
   body.appendChild(trTotal);
 }
 
-let _detailGen=0;
-function renderDetailTable() {
-  const body = document.getElementById('detailBody');
-  const gen = ++_detailGen;
-  body.innerHTML = '';
-  const rows = detailFiltered;
-  const CH = 150;
-  const rowHtml = (r,i) => {
-    const badgeClass = statusColors[r['การแจ้งเตือน']]||'badge-default';
-    const note = (r['หมายเหตุ']||'').replace(/</g,'&lt;');
-    return `<tr>
-      <td class="td-top center" style="color:var(--text-muted);font-size:.8rem">${i+1}</td>
-      <td class="td-top">${r['สาขา']||''}</td>
-      <td class="td-top">${r['โครงการ']||''}</td>
-      <td class="td-top">${r['ชื่อผู้ทำสัญญา']||''}</td>
-      <td class="td-top center">${r['วันที่เริ่มต้น']||''}</td>
-      <td class="td-top center">${r['วันที่สิ้นสุด']||''}</td>
-      <td class="td-top center"><span class="badge ${badgeClass}">${r['การแจ้งเตือน']||''}</span></td>
-      <td class="td-top">${r['กิจกรรม']||''}</td>
-      <td class="td-top">${r['การดำเนินการ']||''}</td>
-      <td class="td-note">${note}</td>
-    </tr>`;
-  };
-  let pos = 0;
-  const step = () => {
-    if (gen !== _detailGen) return;            // มีการกรองใหม่แล้ว ยกเลิกรอบเก่า
-    const end = Math.min(pos + CH, rows.length);
-    let h = '';
-    for (let i = pos; i < end; i++) h += rowHtml(rows[i], i);
-    body.insertAdjacentHTML('beforeend', h);
-    pos = end;
-    if (pos < rows.length) requestAnimationFrame(step);
-  };
-  step();
-  document.getElementById('detailCount').textContent = `แสดงทั้งหมด ${rows.length.toLocaleString()} รายการ`;
+const DETAIL_STEP = 100;
+let detailDrawn = 0;
+function detailRowHtml(r, i) {
+  const badgeClass = statusColors[r['การแจ้งเตือน']]||'badge-default';
+  const note = (r['หมายเหตุ']||'').replace(/</g,'&lt;');
+  return `<tr>
+    <td class="td-top center" style="color:var(--text-muted);font-size:.8rem">${i+1}</td>
+    <td class="td-top">${r['สาขา']||''}</td>
+    <td class="td-top">${r['โครงการ']||''}</td>
+    <td class="td-top">${r['ชื่อผู้ทำสัญญา']||''}</td>
+    <td class="td-top center">${r['วันที่เริ่มต้น']||''}</td>
+    <td class="td-top center">${r['วันที่สิ้นสุด']||''}</td>
+    <td class="td-top center"><span class="badge ${badgeClass}">${r['การแจ้งเตือน']||''}</span></td>
+    <td class="td-top">${r['กิจกรรม']||''}</td>
+    <td class="td-top">${r['การดำเนินการ']||''}</td>
+    <td class="td-note">${note}</td>
+  </tr>`;
 }
+function drawDetailRows(limit) {
+  const body = document.getElementById('detailBody');
+  const rows = detailFiltered;
+  const end = Math.min(limit, rows.length);
+  let h = '';
+  for (let i = detailDrawn; i < end; i++) h += detailRowHtml(rows[i], i);
+  if (h) body.insertAdjacentHTML('beforeend', h);
+  detailDrawn = Math.max(detailDrawn, end);
+  document.getElementById('detailCount').textContent = `แสดง ${detailDrawn.toLocaleString()} จาก ${rows.length.toLocaleString()} รายการ`;
+  const more = document.getElementById('detailMore');
+  const left = rows.length - detailDrawn;
+  more.style.display = left > 0 ? 'flex' : 'none';
+  if (left > 0) more.querySelector('.btn-more').textContent = `⬇ แสดงเพิ่ม ${Math.min(DETAIL_STEP,left).toLocaleString()} รายการ (เหลืออีก ${left.toLocaleString()})`;
+}
+function renderDetailTable() {
+  document.getElementById('detailBody').innerHTML = '';
+  detailDrawn = 0;
+  drawDetailRows(DETAIL_STEP);
+}
+function showMoreDetail() { drawDetailRows(detailDrawn + DETAIL_STEP); }
+function showAllDetail() { drawDetailRows(detailFiltered.length); }
 
 function renderPagination() {
   // No pagination - all rows displayed
@@ -1035,7 +1042,8 @@ function exportDetailPDF(btn){
   const orig = btn.innerHTML;
   btn.innerHTML = '⏳ กำลังสร้าง PDF...'; btn.disabled = true;
   try {
-    const tableHtml = document.getElementById('detailTable').outerHTML;
+    const thead = document.querySelector('#detailTable thead').outerHTML;
+    const tableHtml = `<table class="detail-table">${thead}<tbody>${detailFiltered.map((r,i)=>detailRowHtml(r,i)).join('')}</tbody></table>`;
     const title = 'Dashboard จัดประโยชน์ไม่ต่อสัญญา — ตารางรายละเอียด';
     const now = new Date().toLocaleString('th-TH');
     const html = `<!DOCTYPE html>
