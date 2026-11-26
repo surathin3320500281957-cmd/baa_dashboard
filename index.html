@@ -182,6 +182,9 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
 .zone-notify   .filter-zone-label { color: #b91c1c; }
 .zone-sakha  { background: #f8fafc; border-color: #64748b; }
 .zone-sakha  .filter-zone-label { color: #334155; }
+label.cb-chip,.btn,.page-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+body.busy::after{content:"⏳ กำลังอัปเดต...";position:fixed;right:14px;bottom:14px;background:#1565C0;color:#fff;padding:8px 16px;border-radius:20px;font-weight:700;font-size:.95rem;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:9999;pointer-events:none}
+body.busy{cursor:progress}
 .sk-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:8px}
 .sk-row:last-child{margin-bottom:0}
 .sk-kong{display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--c);color:#fff;font-weight:800;font-size:1.056rem;text-align:center}
@@ -457,9 +460,11 @@ const statusColors = {
   'ยังไม่กำหนดครบสัญญา': 'badge-success',
 };
 
-function fmt(n) {
-  return Number(n).toLocaleString('th-TH', {minimumFractionDigits:0, maximumFractionDigits:2});
-}
+const _NF_DEF = new Intl.NumberFormat();
+const _NF_FMT = new Intl.NumberFormat('th-TH', {minimumFractionDigits:0, maximumFractionDigits:2});
+const _origTLS = Number.prototype.toLocaleString;
+Number.prototype.toLocaleString = function(l, o) { return (l === undefined && o === undefined) ? _NF_DEF.format(this) : _origTLS.call(this, l, o); };
+function fmt(n) { return _NF_FMT.format(Number(n)); }
 
 function initFilters() {
   const selectors = [
@@ -646,9 +651,10 @@ function refreshChipStats(containerId, field, exclude) {
   document.querySelectorAll(`#${containerId} .cb-chip`).forEach(chip => {
     const o = agg[chip.querySelector('input').value] || {c:0,r:0,d:0};
     const cntEl = chip.querySelector('.dk-badge-cnt'), rentEl = chip.querySelector('.dk-badge-rent'), debtEl = chip.querySelector('.dk-badge-debt');
-    if (cntEl) cntEl.textContent = `👥 ${o.c.toLocaleString()} ราย`;
-    if (rentEl) rentEl.textContent = `💰 ค่างวด ${fmt(o.r)}`;
-    if (debtEl) { debtEl.textContent = `⚠️ หนี้ค้าง ${fmt(o.d)}`; debtEl.classList.toggle('zero', !(o.d>0)); }
+    const setT = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
+    setT(cntEl, `👥 ${o.c.toLocaleString()} ราย`);
+    setT(rentEl, `💰 ค่างวด ${fmt(o.r)}`);
+    if (debtEl) { setT(debtEl, `⚠️ หนี้ค้าง ${fmt(o.d)}`); debtEl.classList.toggle('zero', !(o.d>0)); }
   });
 }
 function refreshDamnoenkanStats() {
@@ -657,13 +663,15 @@ function refreshDamnoenkanStats() {
 }
 
 let _applyT=null;
-function scheduleApply(){ clearTimeout(_applyT); _applyT=setTimeout(applyFilters,30); }
+function scheduleApply(){ clearTimeout(_applyT); _applyT=setTimeout(applyFilters,100); }
 function applyFilters() {
   clearTimeout(_applyT);
   filteredData = getFilteredExcept(null);
   detailFiltered = [...filteredData];
   currentPage = 1;
+  const _t = performance.now();
   refreshDamnoenkanStats();
+  window.__statsMs = Math.round(performance.now() - _t);
   updateAll();
 }
 
@@ -696,14 +704,58 @@ function filterDetail() {
   renderPagination();
 }
 
+let _updGen = 0;
+let _DEBUG = /[?&]debug/.test(location.search);
+try { if (localStorage.getItem('dbg') === '1') _DEBUG = true; } catch(e) {}
+// แตะโลโก้ 🏢 มุมซ้ายบน 5 ครั้งติดกัน = เปิด/ปิดโหมดวัดความเร็ว (ใช้บน iPad ที่แก้ URL ยาก)
+(function(){
+  let n = 0, t = null;
+  document.addEventListener('DOMContentLoaded', () => {
+    const ic = document.querySelector('.header-icon');
+    if (_DEBUG) setTimeout(() => _dbgShow('โหมดวัดความเร็วเปิดอยู่\nกดชิปสาขา/กลุ่มดำเนินการ แล้วอ่านตัวเลขตรงนี้'), 300);
+    if (!ic) return;
+    ic.addEventListener('click', () => {
+      n++; clearTimeout(t); t = setTimeout(() => n = 0, 1500);
+      if (n >= 5) { n = 0; _DEBUG = !_DEBUG;
+        try { localStorage.setItem('dbg', _DEBUG ? '1' : '0'); } catch(e) {}
+        if (_DEBUG) _dbgShow('เปิดโหมดวัดความเร็วแล้ว\nกดชิปสาขา/กลุ่มดำเนินการ แล้วอ่านตัวเลขตรงนี้');
+        else { const el = document.getElementById('dbgPanel'); if (el) el.remove(); }
+      }
+    });
+  });
+})();
+function _dbgShow(txt) {
+  let el = document.getElementById('dbgPanel');
+  if (!el) { el = document.createElement('div'); el.id = 'dbgPanel';
+    el.style.cssText = 'position:fixed;left:8px;bottom:8px;background:rgba(0,0,0,.82);color:#9f9;font:12px/1.4 monospace;padding:6px 10px;border-radius:8px;z-index:10000;pointer-events:none;white-space:pre';
+    document.body.appendChild(el); }
+  el.textContent = txt;
+}
 function updateAll() {
-  updateKPIs();
-  updateCharts();
-  renderActionSummaryTable();
-  renderSummaryTable();
-  filterDetail();
+  // แบ่งงานเป็นขั้น ๆ ให้เบราว์เซอร์วาดหน้าจอคั่นระหว่างทาง (iPad/มือถือไม่ค้างรอบเดียวนาน ๆ)
+  const gen = ++_updGen;
+  const T0 = performance.now(), tm = {};
+  document.body.classList.add('busy');
   document.getElementById('resultCount').textContent = `พบ ${filteredData.length.toLocaleString()} รายการ`;
   document.getElementById('filterStatus').textContent = `แสดง ${filteredData.length.toLocaleString()} / ${RAW_DATA.length.toLocaleString()} รายการ`;
+  const steps = [
+    ['KPI+กราฟ', () => { updateKPIs(); updateCharts(); }],
+    ['ตารางสรุป', () => { renderActionSummaryTable(); renderSummaryTable(); }],
+    ['ตารางรายละเอียด', () => { filterDetail(); }],
+  ];
+  let i = 0;
+  const next = () => {
+    if (gen !== _updGen) return;
+    if (i >= steps.length) {
+      document.body.classList.remove('busy');
+      if (_DEBUG) _dbgShow('ตัวเลขบนชิป: ' + (window.__statsMs||0) + ' ms\n' + Object.entries(tm).map(([k,v]) => k + ': ' + v + ' ms').join('\n') + '\nรวม (ถึงวาดเสร็จ): ' + Math.round(performance.now() - T0) + ' ms');
+      return;
+    }
+    const [name, fn] = steps[i++]; const t = performance.now();
+    fn(); tm[name] = Math.round(performance.now() - t);
+    setTimeout(next, 0);
+  };
+  requestAnimationFrame(() => setTimeout(next, 0));
 }
 
 function updateKPIs() {
