@@ -645,6 +645,7 @@ function getFilteredExcept(exclude) {
 }
 
 function refreshChipStats(containerId, field, exclude) {
+  if (DBG.noStats) return;
   const base = getFilteredExcept(exclude);
   const agg = {};
   base.forEach(r => { const k=r[field]; const o=agg[k]||(agg[k]={c:0,r:0,d:0}); o.c++; o.r+=(r['ค่างวดต่อเดือน']||0); o.d+=(r['หนี้ค้างเดือนก่อน']||0); });
@@ -652,9 +653,10 @@ function refreshChipStats(containerId, field, exclude) {
     const o = agg[chip.querySelector('input').value] || {c:0,r:0,d:0};
     const cntEl = chip.querySelector('.dk-badge-cnt'), rentEl = chip.querySelector('.dk-badge-rent'), debtEl = chip.querySelector('.dk-badge-debt');
     const setT = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
-    setT(cntEl, `👥 ${o.c.toLocaleString()} ราย`);
-    setT(rentEl, `💰 ค่างวด ${fmt(o.r)}`);
-    if (debtEl) { setT(debtEl, `⚠️ หนี้ค้าง ${fmt(o.d)}`); debtEl.classList.toggle('zero', !(o.d>0)); }
+    const em = (x) => DBG.noEmoji ? '' : x + ' ';
+    setT(cntEl, `${em('👥')}${o.c.toLocaleString()} ราย`);
+    setT(rentEl, `${em('💰')}ค่างวด ${fmt(o.r)}`);
+    if (debtEl) { setT(debtEl, `${em('⚠️')}หนี้ค้าง ${fmt(o.d)}`); debtEl.classList.toggle('zero', !(o.d>0)); }
   });
 }
 function refreshDamnoenkanStats() {
@@ -724,12 +726,17 @@ try { if (localStorage.getItem('dbg') === '1') _DEBUG = true; } catch(e) {}
     });
   });
 })();
+const DBG = {noEmoji:false, noStats:false, noTables:false, text:''};
+let _tapT = 0;
+document.addEventListener('pointerdown', e => { _tapT = performance.now(); }, true);
 function _dbgShow(txt) {
+  if (txt !== undefined) DBG.text = txt;
   let el = document.getElementById('dbgPanel');
   if (!el) { el = document.createElement('div'); el.id = 'dbgPanel';
-    el.style.cssText = 'position:fixed;left:8px;bottom:8px;background:rgba(0,0,0,.82);color:#9f9;font:12px/1.4 monospace;padding:6px 10px;border-radius:8px;z-index:10000;pointer-events:none;white-space:pre';
+    el.style.cssText = 'position:fixed;left:8px;bottom:8px;background:rgba(0,0,0,.86);color:#9f9;font:12px/1.45 monospace;padding:6px 10px;border-radius:8px;z-index:10000;max-width:340px';
     document.body.appendChild(el); }
-  el.textContent = txt;
+  const btn = (k, label) => `<button onclick="DBG.${k}=!DBG.${k};refreshDamnoenkanStats();_dbgShow()" style="font:11px monospace;margin:2px 4px 0 0;padding:6px 8px;border-radius:6px;border:1px solid #9f9;background:${DBG[k]?'#9f9':'#000'};color:${DBG[k]?'#000':'#9f9'}">${label}: ${DBG[k]?'เปิด':'ปิด'}</button>`;
+  el.innerHTML = '<div style="white-space:pre">' + DBG.text.replace(/</g,'&lt;') + '</div><div>ทดลองปิดส่วนต่าง ๆ แล้วกดชิปเทียบ:</div>' + btn('noEmoji','ตัดอีโมจิ') + btn('noStats','ไม่คำนวณเลขชิป') + btn('noTables','ไม่วาดตาราง');
 }
 function updateAll() {
   // แบ่งงานเป็นขั้น ๆ ให้เบราว์เซอร์วาดหน้าจอคั่นระหว่างทาง (iPad/มือถือไม่ค้างรอบเดียวนาน ๆ)
@@ -740,15 +747,23 @@ function updateAll() {
   document.getElementById('filterStatus').textContent = `แสดง ${filteredData.length.toLocaleString()} / ${RAW_DATA.length.toLocaleString()} รายการ`;
   const steps = [
     ['KPI+กราฟ', () => { updateKPIs(); updateCharts(); }],
-    ['ตารางสรุป', () => { renderActionSummaryTable(); renderSummaryTable(); }],
-    ['ตารางรายละเอียด', () => { filterDetail(); }],
+    ['ตารางสรุป', () => { if (!DBG.noTables) { renderActionSummaryTable(); renderSummaryTable(); } }],
+    ['ตารางรายละเอียด', () => { if (!DBG.noTables) filterDetail(); }],
   ];
   let i = 0;
   const next = () => {
     if (gen !== _updGen) return;
     if (i >= steps.length) {
       document.body.classList.remove('busy');
-      if (_DEBUG) _dbgShow('ตัวเลขบนชิป: ' + (window.__statsMs||0) + ' ms\n' + Object.entries(tm).map(([k,v]) => k + ': ' + v + ' ms').join('\n') + '\nรวม (ถึงวาดเสร็จ): ' + Math.round(performance.now() - T0) + ' ms');
+      if (_DEBUG) {
+        const base = 'ตัวเลขบนชิป: ' + (window.__statsMs||0) + ' ms\n' + Object.entries(tm).map(([k,v]) => k + ': ' + v + ' ms').join('\n') + '\nโค้ดทำงานรวม: ' + Math.round(performance.now() - T0) + ' ms';
+        _dbgShow(base);
+        // เวลาจริงที่ผู้ใช้รู้สึก: ตั้งแต่นิ้วแตะ จนถึงเฟรมที่ 2 หลังโค้ดจบ (รวมการจัดวาง/วาดภาพของเบราว์เซอร์)
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const tt = _tapT ? Math.round(performance.now() - _tapT) : '?';
+          _dbgShow(base + '\nแตะ→จอวาดเสร็จ: ' + tt + ' ms');
+        }));
+      }
       return;
     }
     const [name, fn] = steps[i++]; const t = performance.now();
