@@ -42,7 +42,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
 .section-icon{font-size:24px}
 .section-title{font-size:1.26rem;font-weight:700;color:var(--primary-dark)}
 .section-body{padding:18px 20px}
-.filter-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.filter-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
 .filter-group{display:flex;flex-direction:column;gap:5px}
 .filter-label{font-size:.984rem;font-weight:700;color:var(--primary-dark);text-transform:uppercase;letter-spacing:.3px}
 .filter-select{border:2px solid var(--border);border-radius:8px;padding:9px 12px;font-family:'Sarabun',sans-serif;font-size:1.104rem;color:var(--text);background:#fff;cursor:pointer;transition:border-color .2s}
@@ -178,13 +178,23 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
   align-items: center;
   gap: 6px;
 }
-.zone-kamnod   { background: #fff8e1; border-color: #f59e0b; }
-.zone-kamnod   .filter-zone-label { color: #b45309; }
 .zone-notify   { background: #fef2f2; border-color: #ef4444; }
 .zone-notify   .filter-zone-label { color: #b91c1c; }
 .zone-activity { background: #f0fdf4; border-color: #22c55e; }
 .zone-activity .cb-chip { font-size: .83rem !important; }
 .zone-activity .filter-zone-label { color: #15803d; }
+.zone-sakha  { background: #f8fafc; border-color: #64748b; }
+.zone-sakha  .filter-zone-label { color: #334155; }
+.sk-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:8px}
+.sk-row:last-child{margin-bottom:0}
+.sk-kong{display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--c);color:#fff;font-weight:800;font-size:1.056rem;text-align:center}
+.sk-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sk-chip{width:100%;height:100%;padding:8px 10px 8px 12px!important}
+.sk-chip .dk-top{align-items:flex-start;font-size:.98rem;line-height:1.25;min-height:2.5em}
+.sk-chip .dk-stats{grid-template-columns:1fr;gap:4px}
+.sk-chip .dk-badge{white-space:normal;word-break:break-word;text-align:left;font-size:.86rem;padding:3px 8px}
+@media(max-width:1000px){.sk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.sk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sk-row{grid-template-columns:1fr}.sk-kong{padding:6px}}
 .zone-damnoen  { background: #eff6ff; border-color: #3b82f6; }
 .zone-damnoen  .filter-zone-label { color: #1d4ed8; }
 </style>
@@ -257,17 +267,9 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
           <select class="filter-select" id="selKong"><option value="">-- ทั้งหมด --</option></select>
         </div>
         <div class="filter-group">
-          <label class="filter-label">สาขา</label>
-          <select class="filter-select" id="selSakha"><option value="">-- ทั้งหมด --</option></select>
-        </div>
-        <div class="filter-group">
           <label class="filter-label">โครงการ</label>
           <select class="filter-select" id="selProject"><option value="">-- ทั้งหมด --</option></select>
         </div>
-      </div>
-      <div class="filter-zone zone-kamnod">
-        <div class="filter-zone-label">📌 กำหนดต่อสัญญา</div>
-        <div class="cb-filter-row" id="cbKamnod"></div>
       </div>
       <div class="filter-zone zone-notify">
         <div class="filter-zone-label">🔔 การแจ้งเตือน</div>
@@ -276,6 +278,10 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
       <div class="filter-zone zone-activity">
         <div class="filter-zone-label">🏪 กิจกรรม</div>
         <div class="cb-filter-row" id="cbActivity"></div>
+      </div>
+      <div class="filter-zone zone-sakha">
+        <div class="filter-zone-label">🏢 สาขา (เลือกได้หลายสาขา)</div>
+        <div id="cbSakha"></div>
       </div>
       <div class="filter-zone zone-damnoen" style="margin-bottom:10px">
         <div class="filter-zone-label">📋 กลุ่มดำเนินการ</div>
@@ -375,7 +381,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
             <th style="min-width:140px">ชื่อผู้ทำสัญญา</th>
             <th style="min-width:100px">วันที่เริ่มต้น</th>
             <th style="min-width:100px">วันที่สิ้นสุด</th>
-            <th style="min-width:130px">กำหนดต่อสัญญา</th>
+            <th style="min-width:150px">การแจ้งเตือน</th>
             <th style="min-width:200px">กิจกรรม</th>
             <th style="min-width:120px">การดำเนินการ</th>
             <th style="min-width:280px">หมายเหตุ</th>
@@ -445,9 +451,11 @@ function renderRankList(containerId, entries) {
 }
 
 const statusColors = {
-  'พ้นกำหนด': 'badge-danger',
+  'พ้นกำหนดการต่อสัญญา': 'badge-danger',
+  'จะครบสัญญาภายใน 1 เดือน': 'badge-danger',
   'จะครบสัญญาภายใน 3 เดือน': 'badge-warning',
-  'เหลือจะครบสัญญาเกิน 3 เดือน': 'badge-success',
+  'จะครบสัญญาภายใน 6 เดือน': 'badge-warning',
+  'ยังไม่กำหนดครบสัญญา': 'badge-success',
 };
 
 function fmt(n) {
@@ -458,7 +466,6 @@ function initFilters() {
   const selectors = [
     {id:'selFay', field:'ฝ่าย'},
     {id:'selKong', field:'กอง'},
-    {id:'selSakha', field:'สาขา'},
     {id:'selProject', field:'โครงการ'},
   ];
   selectors.forEach(({id, field}) => {
@@ -472,11 +479,6 @@ function initFilters() {
     sel.addEventListener('change', applyFilters);
   });
 
-  buildCheckboxes('cbKamnod', 'กำหนดต่อสัญญา', {
-    'พ้นกำหนด': 'active-danger',
-    'จะครบสัญญาภายใน 3 เดือน': 'active-warning',
-    'เหลือจะครบสัญญาเกิน 3 เดือน': 'active-success',
-  });
   buildCheckboxes('cbNotify', 'การแจ้งเตือน', {
     'พ้นกำหนดการต่อสัญญา': 'active-danger',
     'จะครบสัญญาภายใน 1 เดือน': 'active-danger',
@@ -493,6 +495,7 @@ function initFilters() {
     return a.localeCompare(b, 'th');
   });
   buildDamnoenkanCheckboxes('cbDamnoenkan', damnoenkanVals);
+  buildSakhaCheckboxes('cbSakha');
 
   // Set update date
   const now = new Date();
@@ -571,6 +574,46 @@ function buildDamnoenkanCheckboxes(containerId, vals) {
   });
 }
 
+const SK_COLORS={'ตบ.1':'#1D4ED8','ตบ.2':'#15803D','มบ.':'#C2410C'};
+function buildSakhaCheckboxes(containerId) {
+  const container = document.getElementById(containerId);
+  const code = {}, kongOf = {};
+  RAW_DATA.forEach(r => { const v=r['สาขา']; if(!v) return; code[v]=(r['สำนักงาน']||'').split(' ')[0]; kongOf[v]=r['กอง']||'อื่นๆ'; });
+  const kongs = ['ตบ.1','ตบ.2','มบ.'];
+  Object.values(kongOf).forEach(k => { if(!kongs.includes(k)) kongs.push(k); });
+  kongs.forEach(kong => {
+    const vals = Object.keys(kongOf).filter(v => kongOf[v]===kong).sort((a,b)=>String(code[a]).localeCompare(String(code[b])));
+    if (!vals.length) return;
+    const color = SK_COLORS[kong] || '#475569';
+    const row = document.createElement('div');
+    row.className = 'sk-row'; row.style.cssText = `--c:${color}`;
+    row.innerHTML = `<div class="sk-kong">${kong}</div><div class="sk-grid"></div>`;
+    const grid = row.querySelector('.sk-grid');
+    vals.forEach(val => {
+      const chip = document.createElement('label');
+      chip.className = 'cb-chip dk-chip sk-chip';
+      chip.style.cssText = `--c:${color};--bg:${color}1A`;
+      chip.innerHTML = `
+        <div class="dk-top"><input type="checkbox" value="${val}">${val}</div>
+        <div class="dk-stats">
+          <span class="dk-badge dk-badge-cnt"></span>
+          <span class="dk-badge dk-badge-rent"></span>
+          <span class="dk-badge dk-badge-debt"></span>
+        </div>`;
+      chip.addEventListener('click', e => {
+        e.preventDefault();
+        const cb = chip.querySelector('input');
+        cb.checked = !cb.checked;
+        chip.classList.toggle('active', cb.checked);
+        scheduleApply();
+      });
+      grid.appendChild(chip);
+    });
+    container.appendChild(row);
+  });
+  refreshChipStats('cbSakha','สาขา','sakha');
+}
+
 function getCheckedValues(containerId) {
   return [...document.querySelectorAll(`#${containerId} .cb-chip input:checked`)].map(c => c.value);
 }
@@ -579,9 +622,8 @@ function getFilterSelections() {
   return {
     fay: document.getElementById('selFay').value,
     kong: document.getElementById('selKong').value,
-    sakha: document.getElementById('selSakha').value,
+    sakhaVals: getCheckedValues('cbSakha'),
     proj: document.getElementById('selProject').value,
-    kamnodVals: getCheckedValues('cbKamnod'),
     notifyVals: getCheckedValues('cbNotify'),
     activityVals: getCheckedValues('cbActivity'),
     damnoenkanVals: getCheckedValues('cbDamnoenkan'),
@@ -593,9 +635,8 @@ function getFilteredExcept(exclude) {
   return RAW_DATA.filter(r => {
     if (s.fay && r['ฝ่าย'] !== s.fay) return false;
     if (s.kong && r['กอง'] !== s.kong) return false;
-    if (s.sakha && r['สาขา'] !== s.sakha) return false;
+    if (exclude !== 'sakha' && s.sakhaVals.length && !s.sakhaVals.includes(r['สาขา'])) return false;
     if (s.proj && r['โครงการ'] !== s.proj) return false;
-    if (exclude !== 'kamnod' && s.kamnodVals.length && !s.kamnodVals.includes(r['กำหนดต่อสัญญา'])) return false;
     if (exclude !== 'notify' && s.notifyVals.length && !s.notifyVals.includes(r['การแจ้งเตือน'])) return false;
     if (exclude !== 'activity' && s.activityVals.length && !s.activityVals.includes(r['กิจกรรม'])) return false;
     if (exclude !== 'damnoenkan' && s.damnoenkanVals.length && !s.damnoenkanVals.includes(r['การดำเนินการ'])) return false;
@@ -603,24 +644,21 @@ function getFilteredExcept(exclude) {
   });
 }
 
-function refreshDamnoenkanStats() {
-  const base = getFilteredExcept('damnoenkan');
-  document.querySelectorAll('#cbDamnoenkan .cb-chip').forEach(chip => {
-    const val = chip.querySelector('input').value;
-    const recs = base.filter(r => r['การดำเนินการ'] === val);
-    const cnt = recs.length;
-    const rent = recs.reduce((s,r) => s + (r['ค่างวดต่อเดือน']||0), 0);
-    const debt = recs.reduce((s,r) => s + (r['หนี้ค้างเดือนก่อน']||0), 0);
-    const cntEl = chip.querySelector('.dk-badge-cnt');
-    const rentEl = chip.querySelector('.dk-badge-rent');
-    const debtEl = chip.querySelector('.dk-badge-debt');
-    if (cntEl) cntEl.textContent = `👥 ${cnt.toLocaleString()} ราย`;
-    if (rentEl) rentEl.textContent = `💰 ค่างวด ${fmt(rent)}`;
-    if (debtEl) {
-      debtEl.textContent = `⚠️ หนี้ค้าง ${fmt(debt)}`;
-      debtEl.classList.toggle('zero', !(debt>0));
-    }
+function refreshChipStats(containerId, field, exclude) {
+  const base = getFilteredExcept(exclude);
+  const agg = {};
+  base.forEach(r => { const k=r[field]; const o=agg[k]||(agg[k]={c:0,r:0,d:0}); o.c++; o.r+=(r['ค่างวดต่อเดือน']||0); o.d+=(r['หนี้ค้างเดือนก่อน']||0); });
+  document.querySelectorAll(`#${containerId} .cb-chip`).forEach(chip => {
+    const o = agg[chip.querySelector('input').value] || {c:0,r:0,d:0};
+    const cntEl = chip.querySelector('.dk-badge-cnt'), rentEl = chip.querySelector('.dk-badge-rent'), debtEl = chip.querySelector('.dk-badge-debt');
+    if (cntEl) cntEl.textContent = `👥 ${o.c.toLocaleString()} ราย`;
+    if (rentEl) rentEl.textContent = `💰 ค่างวด ${fmt(o.r)}`;
+    if (debtEl) { debtEl.textContent = `⚠️ หนี้ค้าง ${fmt(o.d)}`; debtEl.classList.toggle('zero', !(o.d>0)); }
   });
+}
+function refreshDamnoenkanStats() {
+  refreshChipStats('cbDamnoenkan','การดำเนินการ','damnoenkan');
+  refreshChipStats('cbSakha','สาขา','sakha');
 }
 
 let _applyT=null;
@@ -635,8 +673,8 @@ function applyFilters() {
 }
 
 function resetFilters() {
-  ['selFay','selKong','selSakha','selProject'].forEach(id => document.getElementById(id).value = '');
-  ['cbKamnod','cbNotify','cbActivity','cbDamnoenkan'].forEach(id => {
+  ['selFay','selKong','selProject'].forEach(id => document.getElementById(id).value = '');
+  ['cbNotify','cbActivity','cbDamnoenkan','cbSakha'].forEach(id => {
     document.querySelectorAll(`#${id} .cb-chip`).forEach(chip => {
       chip.querySelector('input').checked = false;
       chip.classList.remove('active','active-danger','active-warning','active-success','active-info');
@@ -875,7 +913,7 @@ function renderDetailTable() {
   const rows = detailFiltered;
   const CH = 150;
   const rowHtml = (r,i) => {
-    const badgeClass = statusColors[r['กำหนดต่อสัญญา']]||'badge-default';
+    const badgeClass = statusColors[r['การแจ้งเตือน']]||'badge-default';
     const note = (r['หมายเหตุ']||'').replace(/</g,'&lt;');
     return `<tr>
       <td class="td-top center" style="color:var(--text-muted);font-size:.8rem">${i+1}</td>
@@ -884,7 +922,7 @@ function renderDetailTable() {
       <td class="td-top">${r['ชื่อผู้ทำสัญญา']||''}</td>
       <td class="td-top center">${r['วันที่เริ่มต้น']||''}</td>
       <td class="td-top center">${r['วันที่สิ้นสุด']||''}</td>
-      <td class="td-top center"><span class="badge ${badgeClass}">${r['กำหนดต่อสัญญา']||''}</span></td>
+      <td class="td-top center"><span class="badge ${badgeClass}">${r['การแจ้งเตือน']||''}</span></td>
       <td class="td-top">${r['กิจกรรม']||''}</td>
       <td class="td-top">${r['การดำเนินการ']||''}</td>
       <td class="td-note">${note}</td>
@@ -1002,8 +1040,8 @@ function exportSummaryPDF(btn){
 }
 
 function exportDetailExcel() {
-  const headers=['#','สาขา','โครงการ','ชื่อผู้ทำสัญญา','วันที่เริ่มต้น','วันที่สิ้นสุด','กำหนดต่อสัญญา','กิจกรรม','การดำเนินการ','หมายเหตุ'];
-  const rows=detailFiltered.map((r,i)=>[i+1,r['สาขา'],r['โครงการ'],r['ชื่อผู้ทำสัญญา'],r['วันที่เริ่มต้น'],r['วันที่สิ้นสุด'],r['กำหนดต่อสัญญา'],r['กิจกรรม'],r['การดำเนินการ'],r['หมายเหตุ']]);
+  const headers=['#','สาขา','โครงการ','ชื่อผู้ทำสัญญา','วันที่เริ่มต้น','วันที่สิ้นสุด','การแจ้งเตือน','กิจกรรม','การดำเนินการ','หมายเหตุ'];
+  const rows=detailFiltered.map((r,i)=>[i+1,r['สาขา'],r['โครงการ'],r['ชื่อผู้ทำสัญญา'],r['วันที่เริ่มต้น'],r['วันที่สิ้นสุด'],r['การแจ้งเตือน'],r['กิจกรรม'],r['การดำเนินการ'],r['หมายเหตุ']]);
   const wb=XLSX.utils.book_new();
   const ws=XLSX.utils.aoa_to_sheet([headers,...rows]);
   ws['!cols']=[5,30,40,25,12,12,20,40,25,60].map(w=>({wch:w}));
