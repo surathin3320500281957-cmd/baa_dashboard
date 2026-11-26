@@ -180,9 +180,6 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
 }
 .zone-notify   { background: #fef2f2; border-color: #ef4444; }
 .zone-notify   .filter-zone-label { color: #b91c1c; }
-.zone-activity { background: #f0fdf4; border-color: #22c55e; }
-.zone-activity .cb-chip { font-size: .83rem !important; }
-.zone-activity .filter-zone-label { color: #15803d; }
 .zone-sakha  { background: #f8fafc; border-color: #64748b; }
 .zone-sakha  .filter-zone-label { color: #334155; }
 .sk-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:8px}
@@ -274,10 +271,6 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min
       <div class="filter-zone zone-notify">
         <div class="filter-zone-label">🔔 การแจ้งเตือน</div>
         <div class="cb-filter-row" id="cbNotify"></div>
-      </div>
-      <div class="filter-zone zone-activity">
-        <div class="filter-zone-label">🏪 กิจกรรม</div>
-        <div class="cb-filter-row" id="cbActivity"></div>
       </div>
       <div class="filter-zone zone-sakha">
         <div class="filter-zone-label">🏢 สาขา (เลือกได้หลายสาขา)</div>
@@ -486,8 +479,6 @@ function initFilters() {
     'จะครบสัญญาภายใน 6 เดือน': 'active-warning',
     'ยังไม่กำหนดครบสัญญา': 'active-success',
   });
-  const activities = [...new Set(RAW_DATA.map(r => r['กิจกรรม']).filter(v => v))].sort();
-  buildCheckboxesSimple('cbActivity', activities);
 
   const damnoenkanVals = [...new Set(RAW_DATA.map(r => r['การดำเนินการ']).filter(v => v))].sort((a,b) => {
     const numA = parseInt(a); const numB = parseInt(b);
@@ -625,7 +616,6 @@ function getFilterSelections() {
     sakhaVals: getCheckedValues('cbSakha'),
     proj: document.getElementById('selProject').value,
     notifyVals: getCheckedValues('cbNotify'),
-    activityVals: getCheckedValues('cbActivity'),
     damnoenkanVals: getCheckedValues('cbDamnoenkan'),
   };
 }
@@ -638,7 +628,6 @@ function getFilteredExcept(exclude) {
     if (exclude !== 'sakha' && s.sakhaVals.length && !s.sakhaVals.includes(r['สาขา'])) return false;
     if (s.proj && r['โครงการ'] !== s.proj) return false;
     if (exclude !== 'notify' && s.notifyVals.length && !s.notifyVals.includes(r['การแจ้งเตือน'])) return false;
-    if (exclude !== 'activity' && s.activityVals.length && !s.activityVals.includes(r['กิจกรรม'])) return false;
     if (exclude !== 'damnoenkan' && s.damnoenkanVals.length && !s.damnoenkanVals.includes(r['การดำเนินการ'])) return false;
     return true;
   });
@@ -674,7 +663,7 @@ function applyFilters() {
 
 function resetFilters() {
   ['selFay','selKong','selProject'].forEach(id => document.getElementById(id).value = '');
-  ['cbNotify','cbActivity','cbDamnoenkan','cbSakha'].forEach(id => {
+  ['cbNotify','cbDamnoenkan','cbSakha'].forEach(id => {
     document.querySelectorAll(`#${id} .cb-chip`).forEach(chip => {
       chip.querySelector('input').checked = false;
       chip.classList.remove('active','active-danger','active-warning','active-success','active-info');
